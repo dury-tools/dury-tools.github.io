@@ -34,7 +34,7 @@ function overview(data) {
   const P = data.partners;
   const cams = [...new Set(P.map(p => p.cam).filter(Boolean))].sort();
   const count = f => P.filter(p => KS.some(k => f(p.tracks[k]))).length;
-  app.innerHTML = `${data.drift.length ? `<div class="drift">⚠️ Program guide change detected: ${data.drift.map(esc).join(" ")}</div>` : ""}
+  app.innerHTML = `${data.drift.length ? `<div class="drift">⚠️ Program guide change detected: ${data.drift.map(esc).join(" ")}</div>` : ""}${data.guide_check && !data.guide_check.ok ? `<div class="gray-note" style="margin:0 0 10px">Guide change check skipped today (${esc(data.guide_check.reason)}). Partner statuses are unaffected.</div>` : ""}
   ${(data.changes && data.changes.changes && data.changes.changes.length) ? `<div class="card" style="background:#F8FAFF;border-color:#D6E2FF"><b>Changes in the ${esc(data.changes.date)} refresh</b><ul style="margin:8px 0 0">${data.changes.changes.map(c => `<li>${esc(c)}</li>`).join("")}</ul></div>` : ""}
   <div class="kpis">
     <div class="kpi"><b>${P.length}</b><span>Engaged partners</span></div>
