@@ -47,8 +47,35 @@ function stepper(t) {
   }).join("")}</div>`;
 }
 
+function slotBoard(t) {
+  const sv = t.slots;
+  const rows = sv.slots.map(sl => {
+    const boxes = [];
+    for (let i = 0; i < sl.need; i++) {
+      const who = sl.holders[i];
+      boxes.push(who
+        ? `<div class="slot on"><span class="sk">✓</span><span class="sn">${esc(who)}</span></div>`
+        : `<div class="slot"><span class="sk">○</span><span class="sn">Open spot</span></div>`);
+    }
+    const extra = sl.holders.length > sl.need ? `<span class="small">+${sl.holders.length - sl.need} more: ${sl.holders.slice(sl.need).map(esc).join(", ")}</span>` : "";
+    return `<div class="slotrow"><div class="slotlbl"><b>${esc(sl.course)}</b><span class="small">${sl.have} of ${sl.need}</span></div><div class="slots">${boxes.join("")}</div>${extra}</div>`;
+  }).join("");
+  const pct = Math.round(100 * sv.filled / sv.total);
+  const head = sv.ready
+    ? `<div class="sbhead ready">🎉 <b>${sv.filled} of ${sv.total} done · Ready to apply!</b></div>`
+    : `<div class="sbhead">🎯 <b>${sv.filled} of ${sv.total} courses done</b> · ${sv.total - sv.filled} to go</div>`;
+  const earlier = sv.earlier_version.length
+    ? `<div class="earlier">ℹ️ ${sv.earlier_version.map(esc).join(", ")} ${sv.earlier_version.length === 1 ? "has" : "have"} an earlier version of these courses, which doesn't fill a spot. Taking the current version would.</div>`
+    : "";
+  return `<div class="scoreboard">${head}<div class="pbar"><i style="width:${pct}%"></i></div>${rows}
+    <div class="small" style="margin-top:6px">You need ${sv.slots.map(sl => `${sl.need}× ${esc(sl.course)}`).join(" + ")}. Any people on your team can fill the spots: one person can take both, or ${sv.total} different people can take one each.</div>${earlier}</div>`;
+}
+
 function reqLine(t) {
   const ok = n => n >= 2 ? `<b class="okc">You have ${n} ✓</b>` : `<b class="noc">You have ${n} of 2</b>`;
+  if (t.slots && t.slots.mode === "slots") return `${slotBoard(t)}<div class="req">
+    <div>🛠️ <b>Deployment:</b> 2 people with ${t.dep_courses.map(esc).join(" + ")} · ${ok(t.dep_ready.length)}</div>
+  </div>`;
   return `<div class="req">
     <div>🎯 <b>Sales Competency:</b> 2 people, each with ${t.comp_courses.map(esc).join(" + ")} · ${ok(t.comp_ready.length)}</div>
     <div>🛠️ <b>Deployment:</b> 2 people with ${t.dep_courses.map(esc).join(" + ")} · ${ok(t.dep_ready.length)}</div>
@@ -58,7 +85,8 @@ function reqLine(t) {
 function grid(view, t) {
   const comp = t.comp_courses, dep = t.dep_courses, all = [...comp, ...dep];
   const att = (t.application?.attendees || []).map(a => a.toLowerCase());
-  const rows = Object.entries(view.people).filter(([n, list]) => all.some(c => findCourse(list, c, t)) || att.some(a => a.includes(n.toLowerCase())));
+  const earlierV = (t.slots && t.slots.earlier_version) || [];
+  const rows = Object.entries(view.people).filter(([n, list]) => all.some(c => findCourse(list, c, t)) || att.some(a => a.includes(n.toLowerCase())) || earlierV.includes(n));
   if (!rows.length) return `<div class="box"><b>No one at ${esc(view.partner)} holds a ${esc(t.label)} course yet.</b><div class="small">Start with ${comp.map(esc).join(" and ")}. Each sales person needs both.</div></div>`;
   rows.sort((a, b) => all.filter(c => findCourse(b[1], c, t)).length - all.filter(c => findCourse(a[1], c, t)).length);
   const cell = (list, c, first) => {
@@ -70,15 +98,18 @@ function grid(view, t) {
   const role = (list) => {
     const s = comp.every(c => findCourse(list, c, t)), d = dep.every(c => findCourse(list, c, t));
     const tags = [];
-    if (s) tags.push('<span class="role ok">Counts toward Sales Competency</span>');
+    const slotMode = t.slots && t.slots.mode === "slots";
+    const some = comp.filter(c => findCourse(list, c, t));
+    if (slotMode && some.length) tags.push(`<span class="role ok">Fills ${some.length} spot${some.length === 1 ? "" : "s"}</span>`);
+    else if (s) tags.push('<span class="role ok">Counts toward Sales Competency</span>');
     if (d) tags.push('<span class="role ok">Counts toward Deployment</span>');
-    if (!s && comp.some(c => findCourse(list, c, t))) tags.push(`<span class="role">Needs ${esc(comp.filter(c => !findCourse(list, c, t)).map(shortName).join(", "))}</span>`);
+    if (!slotMode && !s && comp.some(c => findCourse(list, c, t))) tags.push(`<span class="role">Needs ${esc(comp.filter(c => !findCourse(list, c, t)).map(shortName).join(", "))}</span>`);
     return tags.join("");
   };
   return `<div class="gridwrap"><table class="grid">
     <tr><th rowspan="2">Person</th><th class="grp sep" colspan="${comp.length}">Sales Competency courses</th><th class="grp sep" colspan="${dep.length}">Deployment courses</th></tr>
     <tr>${comp.map((c, i) => `<th class="${i ? "" : "sep"}">${esc(shortName(c))}</th>`).join("")}${dep.map((c, i) => `<th class="${i ? "" : "sep"}">${esc(shortName(c))}</th>`).join("")}</tr>
-    ${rows.map(([n, list]) => `<tr><td>${esc(n)}${role(list)}</td>${comp.map((c, i) => cell(list, c, !i)).join("")}${dep.map((c, i) => cell(list, c, !i)).join("")}</tr>`).join("")}
+    ${rows.map(([n, list]) => `<tr><td>${esc(n)}${role(list)}${earlierV.includes(n) && !comp.some(c => findCourse(list, c, t)) ? '<span class="role">Earlier course version · doesn\'t count</span>' : ""}</td>${comp.map((c, i) => cell(list, c, !i)).join("")}${dep.map((c, i) => cell(list, c, !i)).join("")}</tr>`).join("")}
   </table></div>
   <p class="small" style="margin-top:8px">✓ = completed (date shown) · — = not yet</p>`;
 }
@@ -91,7 +122,7 @@ function applyBox(t) {
     comp = `<div class="ap done">✅ <b>Applied for the Sales Competency</b> on ${esc(fmtDate(a.submitted))}.${extra} Don't re-apply. Next emails come from zucompetencies@zoom.com.</div>`;
   }
   else comp = `<div class="ap">${t.form ? `<a class="btn" href="${esc(t.form)}" target="_blank" rel="noopener">Apply for the ${esc(t.comp_name)} →</a>` : `<b>${esc(t.comp_name)} application:</b> confirm URL`}
-      <div class="small" style="margin-top:6px">${t.comp_ready.length >= 2 ? "You have the 2 accredited people you need, so you're ready to apply." : `Apply once 2 people each hold ${t.comp_courses.map(esc).join(" + ")}.`} One person submits for the team. Emails come from zucompetencies@zoom.com.</div></div>`;
+      <div class="small" style="margin-top:6px">${(t.comp_ok ?? t.comp_ready.length >= 2) ? "Your courses are done, so you're ready to apply." : (t.slots && t.slots.mode === "slots") ? `Apply once you have ${t.slots.slots.map(sl => `${sl.need}× ${esc(sl.course)}`).join(" + ")}.` : `Apply once 2 people each hold ${t.comp_courses.map(esc).join(" + ")}.`} One person submits for the team. Emails come from zucompetencies@zoom.com.</div></div>`;
   const dep = t.step === 4 ? `<div class="ap done">🏆 <b>Deployment Certified</b></div>`
     : t.step === 3 ? `<div class="ap"><b>Deployment Certification:</b> log into <a href="https://mypartnerportal.zoom.us" target="_blank" rel="noopener">mypartnerportal.zoom.us</a> → Zoom Up Overview → <b>Certification Enrollment Application</b>. Emails come from servicesprogram@zoom.com.</div>`
     : `<div class="ap locked">🔒 <b>Deployment Certification</b> opens after the Sales Competency is granted. You apply in the Partner Portal (mypartnerportal.zoom.us → Zoom Up Overview → Certification Enrollment Application). Delivery folks can start ${t.dep_courses.map(esc).join(", ")} now.</div>`;
@@ -102,7 +133,7 @@ function faq(t) {
   const qa = [
     ["I finished a course. Why don't I see it here?", "New completions can take up to 3 business days to reach Zoom's records, and this page refreshes every weekday morning. If it's been longer than that, post your completion certificate in your Tech Hub channel."],
     ["We already applied. Do we apply again?", "No. After your Sales Competency application is accepted, the next step is the demo, not another application. Deployment Certification is a separate application in the Partner Portal, and only after the competency is granted."],
-    ["Do the same people need to do Sales and Deployment?", `No. The Sales Competency needs 2 people who each complete ${t.comp_courses.join(" and ")}. Deployment needs 2 delivery people with ${t.dep_courses.join(", ")}. They can be different people, and delivery folks can start their courses now.`],
+    ["Do the same people need to do Sales and Deployment?", `No. ${(t.slots && t.slots.mode === "slots") ? `The Sales Competency needs ${t.slots.slots.map(sl => `${sl.need}× ${sl.course}`).join(" + ")}, from any people on your team.` : `The Sales Competency needs 2 people who each complete ${t.comp_courses.join(" and ")}.`} Deployment needs 2 delivery people with ${t.dep_courses.join(", ")}. They can be different people, and delivery folks can start their courses now.`],
     ["Who can submit the applications?", "Only Primary Contact, Executive Sponsor, Sales Lead, or Technical Sales Lead personas. One person submits for the whole team."],
     ["Where do updates come from?", "Sales Competency: zucompetencies@zoom.com. Deployment Certification: servicesprogram@zoom.com. Those emails are the final word on your status and deadlines."],
   ];
@@ -131,7 +162,7 @@ function primaryTrack(view) {
   const focus = (view.focus || []).find(k => keys.includes(k));
   if (pursuing.length) return pursuing.sort((a, b) => view.tracks[b].step - view.tracks[a].step)[0];
   if (focus) return focus;
-  return keys.slice().sort((a, b) => view.tracks[b].comp_ready.length - view.tracks[a].comp_ready.length || (view.tracks[b].courses_taken || 0) - (view.tracks[a].courses_taken || 0))[0];
+  return keys.slice().sort((a, b) => ((view.tracks[b].slots?.filled ?? view.tracks[b].comp_ready.length) - (view.tracks[a].slots?.filled ?? view.tracks[a].comp_ready.length)) || (view.tracks[b].courses_taken || 0) - (view.tracks[a].courses_taken || 0))[0];
 }
 
 function renderPartner(el, view, internalExtra) {
@@ -146,7 +177,7 @@ function renderPartner(el, view, internalExtra) {
       return `<button class="chip ${ph ? "on" : ""}" data-k="${k}"><b>${esc(o.label)}</b> <span>${esc(note)}</span></button>`;
     };
     const ph = stagePhrase(t);
-    const headline = ph ? ph.txt : t.comp_ready.length >= 2 ? "Courses done · Ready to apply" : (t.courses_taken ? "Taking courses · Not applied yet" : "Not started");
+    const headline = ph ? ph.txt : (t.comp_ok ?? t.comp_ready.length >= 2) ? "Courses done · Ready to apply" : (t.courses_taken ? "Taking courses · Not applied yet" : "Not started");
     el.innerHTML = `<div class="card">
       <h1>${esc(view.partner)}</h1>
       <div class="meta">Partner tier: ${esc(view.tier || "Unknown")} · CAM: ${esc(view.cam || "Unknown")} · Zoom PSE: ${esc(view.pse || "Unknown")}</div>
