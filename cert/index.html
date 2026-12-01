@@ -15,6 +15,12 @@ const KS = ["phone", "cx", "zva"], LBL = {phone: "Zoom Phone", cx: "Zoom CX", zv
 function stepCell(t) {
   const ph = stagePhrase(t);
   if (ph) return `<span class="badge ${ph.cls}" title="${esc(t.next)}">${esc(ph.txt)}</span>`;
+  if (t.slots && t.slots.mode === "slots" && (t.slots.filled || t.slots.earlier_version.length)) {
+    const sv = t.slots;
+    if (sv.ready) return `<span class="badge b-ready" title="${esc(t.next)}">${sv.filled}/${sv.total} · Ready to apply</span>`;
+    const ev = sv.earlier_version.length ? ` · ${sv.earlier_version.length} earlier version` : "";
+    return `<span class="gray-note" title="${esc(t.next)}">${sv.filled}/${sv.total} courses · not applied${ev}</span>`;
+  }
   if (t.courses_taken) return `<span class="gray-note" title="${esc(t.next)}">${t.courses_taken} course${t.courses_taken === 1 ? "" : "s"} taken · not applied</span>`;
   return `<span class="gray-note">—</span>`;
 }
