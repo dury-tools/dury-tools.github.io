@@ -101,3 +101,20 @@ table.list{width:100%;border-collapse:collapse;font-size:14px}
 .tablewrap{overflow-x:auto}table.list{width:100%}table.list td:first-child{min-width:200px}table.list td:last-child,table.list th:last-child{white-space:nowrap;width:1%}main.wide{max-width:1320px}
 
 .b-warn{background:#FFF4ED;color:#B93815;border:1px solid #F9DBAF}.camsrc{font-size:10.5px;color:var(--mut);margin-left:4px}
+
+/* v4: competency spot scoreboard */
+.scoreboard{margin-top:12px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.sbhead{font-size:16px;margin-bottom:8px}
+.sbhead.ready{color:#0E7A3E}
+.pbar{height:10px;background:#EEF1F6;border-radius:6px;overflow:hidden;margin-bottom:12px}
+.pbar i{display:block;height:100%;background:linear-gradient(90deg,#0B5CFF,#12A150);border-radius:6px}
+.slotrow{margin:10px 0}
+.slotlbl{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
+.slots{display:flex;gap:10px;flex-wrap:wrap}
+.slot{flex:1;min-width:150px;display:flex;align-items:center;gap:8px;border:2px dashed #C9D1DE;border-radius:10px;padding:10px 12px;color:#7A8494}
+.slot.on{border:2px solid #12A150;background:#EFFAF3;color:#0E3B22}
+.slot .sk{font-size:18px;font-weight:700}
+.slot.on .sk{color:#12A150}
+.slot .sn{font-weight:600}
+.earlier{margin-top:10px;padding:8px 10px;border-radius:8px;background:#F4F6FA;color:#5E6676;font-size:13px}
+.badge.b-ready{background:#E8F7EE;color:#0E7A3E;border:1px solid #9BD8B2}
