@@ -13,6 +13,34 @@
 <script>
 const KS = ["phone", "cx", "zva"], LBL = {phone: "Zoom Phone", cx: "Zoom CX", zva: "Zoom Virtual Agent"};
 function stepCell(t) {
+  if (t.status_mode === "certified") {
+    const d = t.deploy || {};
+    const sc = d.score ? ` · ${Math.round(Number(d.score))}` : "";
+    const via = d.via ? ` (${esc(d.via)})` : "";
+    if (t.cert_pending_sf) return `<span class="badge b-done" title="Passed in the Asana Deployment tracker${via}. Salesforce hasn't recorded it yet.">🏆 Passed${t.cert_date ? " " + esc(fmtDate(t.cert_date)) : ""}${sc}</span><div class="dep-quiet">Asana · not in Salesforce yet</div>`;
+    return `<span class="badge b-done">🏆 Certified${t.cert_date ? " " + esc(fmtDate(t.cert_date)) : ""}</span>`;
+  }
+  const rt = t.status_mode === "progress" && t.retake_count ? `<div><span class="retake" title="People with an earlier course version that doesn't count. Per the Zoom Competency Team (Dec 2026), only the newest versions count.">${t.retake_count} need${t.retake_count === 1 ? "s" : ""} retake</span></div>` : "";
+  return stepCellBase(t) + depCell(t) + rt;
+}
+function depCell(t) {
+  const d = t.deploy;
+  if (t.ready_not_applied) {
+    const zda = (t.dep_ready || []).length >= 2;
+    const tip = zda
+      ? `2 people already hold ${(t.dep_courses || []).join(", ")}. They can enroll in Deployment Certification now.`
+      : "No Deployment enrollment in the Asana Deployment trackers or the Services Program sheet. Many partners stop at the Sales Competency for proficiency points.";
+    return `<div class="${zda ? "dep-nudge" : "dep-quiet"}" title="${esc(tip)}">No deployment enrollment${zda ? " · 2 ZDA holders ready" : ""}</div>`;
+  }
+  if (!d || d.stage === "certified") return "";
+  const T = {enrolled: "Deploy: enrolled", accepted: "Deploy: accepted", lab: "Deploy: in lab", lab_submitted: "Deploy: being graded", passed: "Deploy: passed", not_qualified: "Deploy: didn't qualify", not_passed: "Deploy: not passed", withdrawn: "Deploy: withdrawn"};
+  const warn = ["not_qualified", "not_passed", "withdrawn"].includes(d.stage);
+  const sc = d.score && warn ? ` · ${Math.round(Number(d.score))}` : "";
+  const when = d.stage === "lab" && d.due ? ` · due ${esc(fmtDate(d.due))}` : d.stage === "lab_submitted" && d.grade_by ? ` · results by ${esc(fmtDate(d.grade_by))}` : (d.date ? " " + esc(fmtDate(d.date)) : "");
+  const tip = [d.source, d.via || "", d.date ? "updated " + fmtDate(d.date) : "", d.detail || "", d.asana_cam ? "Asana CAM: " + d.asana_cam : ""].filter(Boolean).join(" · ");
+  return `<div><span class="badge ${warn ? "b-warn" : "b-active"}" title="${esc(tip)}">${esc(T[d.stage] || "Deploy: in progress")}${sc}${when}</span></div>`;
+}
+function stepCellBase(t) {
   const ph = stagePhrase(t);
   if (ph) return `<span class="badge ${ph.cls}" title="${esc(t.next)}">${esc(ph.txt)}</span>`;
   if (t.slots && t.slots.mode === "slots" && (t.slots.filled || t.slots.earlier_version.length)) {
