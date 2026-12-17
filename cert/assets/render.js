@@ -23,17 +23,17 @@ function stagePhrase(t) {
     const a = t.application || {}, g = a.grade;
     const internal = typeof window !== "undefined" && window.CERT_INTERNAL;
     const txt = {
-      applied: "Applied · Awaiting acceptance",
+      applied: a.overdue && internal ? "Acceptance overdue · nudge Competency Team" : "Applied · Awaiting acceptance",
       accepted: "Accepted · Demo due" + (a.demo_due ? " " + fmtDate(a.demo_due) : ""),
-      demo_submitted: "Demo submitted · Awaiting review",
-      grading: "Demo submitted · Being graded",
+      demo_submitted: a.overdue ? (internal ? "Grading overdue · nudge Competency Team" : "Demo submitted · Check your email") : "Demo being graded" + (a.results_by ? " · results by " + fmtDate(a.results_by) : ""),
+      grading: a.overdue ? (internal ? "Grading overdue · nudge Competency Team" : "Demo submitted · Check your email") : "Demo being graded" + (a.results_by ? " · results by " + fmtDate(a.results_by) : ""),
       resubmit: internal ? `Resubmission needed${g ? " · " + g.score : ""}` : "Demo reviewed · Check your email",
       passed: internal ? `Demo passed${g ? " · " + g.score : ""}` : "Demo reviewed · Check your email",
       failed: internal ? "Competency failed" : "Demo reviewed · Check your email",
       rejected: internal ? "Application rejected" : "Check your email",
       reviewed: "Demo reviewed · Check your email",
     }[a.stage] || "Applied";
-    const warn = internal && ["resubmit", "failed", "rejected"].includes(a.stage);
+    const warn = internal && (["resubmit", "failed", "rejected"].includes(a.stage) || (a.overdue && ["demo_submitted", "grading", "applied"].includes(a.stage)));
     return {cls: warn ? "b-warn" : "b-active", txt};
   }
   return null;
@@ -74,6 +74,11 @@ function depLine(t) {
   if (!d) return null;
   const when = d.date ? (["enrolled", "accepted", "lab_submitted", "passed", "certified", "reviewed"].includes(d.stage) ? ` on ${fmtDate(d.date)}` : ` since ${fmtDate(d.date)}`) : "";
   let s = (DEP_TXT[d.stage] || "In progress") + when;
+  if (["accepted", "lab"].includes(d.stage) && d.welcome_sent !== undefined) {
+    s += d.welcome_sent ? " · Welcome email sent ✓" : " · Welcome email coming";
+    s += d.lab_ready ? " · Lab ready ✓" : " · Lab being built";
+  }
+  if (d.stage === "enrolled") s += " · Waiting for approval";
   if (d.due) s += ` · lab due ${fmtDate(d.due)}`;
   if (d.grade_by) s += ` · results by ${fmtDate(d.grade_by)}`;
   return s;
@@ -95,7 +100,7 @@ function slotBoard(t) {
   const head = sv.ready
     ? `<div class="sbhead ready">🎉 <b>${sv.filled} of ${sv.total} done · Ready to apply!</b></div>`
     : `<div class="sbhead">🎯 <b>${sv.filled} of ${sv.total} courses done</b> · ${sv.total - sv.filled} to go</div>`;
-  const earlier = sv.earlier_version.length
+  const earlier = sv.earlier_version.length && t.show_earlier !== false
     ? `<div class="earlier">ℹ️ ${sv.earlier_version.map(esc).join(", ")} ${sv.earlier_version.length === 1 ? "has" : "have"} an earlier version of these courses, which doesn't fill a spot. ${esc(EARLIER_WHY[trackKey(t)] || "")}</div>`
     : "";
   return `<div class="scoreboard">${head}<div class="pbar"><i style="width:${pct}%"></i></div>${rows}
@@ -120,7 +125,7 @@ function reqLine(t) {
 function grid(view, t) {
   const comp = t.comp_courses, dep = t.dep_courses, all = [...comp, ...dep];
   const att = (t.application?.attendees || []).map(a => a.toLowerCase());
-  const earlierV = t.status_mode === "progress" ? ((t.slots && t.slots.earlier_version) || []) : [];
+  const earlierV = t.status_mode === "progress" && t.show_earlier !== false ? ((t.slots && t.slots.earlier_version) || []) : [];
   const refOnly = t.status_mode !== "progress";
   const rows = Object.entries(view.people).filter(([n, list]) => all.some(c => findCourse(list, c, t)) || att.some(a => a.includes(n.toLowerCase())) || earlierV.includes(n));
   if (!rows.length && refOnly) return `<div class="box small">No current-version ${esc(t.label)} courses on file. That doesn't affect your ${t.status_mode === "certified" ? "certification" : "granted competency"}.</div>`;
